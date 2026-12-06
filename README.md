@@ -1,50 +1,89 @@
-# Welcome to your Expo app 👋
+# Customer Connect
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App de atención al cliente para **web, Android e iOS**. Los clientes consultan la información de la empresa,
+ven sus servicios, envían preguntas y reciben las respuestas; los administradores responden desde un panel propio.
 
-## Get started
+## Funciones
 
-1. Install dependencies
+**Cliente** (`/client`)
+- Registro e inicio de sesión con correo y contraseña.
+- Información de la empresa: acerca de, misión, visión y contacto.
+- Catálogo de servicios.
+- Enviar preguntas y ver el historial con su estado (*Pendiente* / *Respondida*).
+- Contacto directo: correo, llamada y mapa.
+- Notificación push cuando una pregunta recibe respuesta (móvil).
+
+**Administrador** (`/admin`)
+- Panel con preguntas pendientes, respondidas y número de usuarios.
+- Responder preguntas, con filtros.
+- Ver usuarios registrados.
+- Editar la información de la empresa.
+- Crear, editar y borrar servicios.
+
+## Tecnologías
+
+- [Expo](https://expo.dev) SDK 54 · React Native 0.81 · React 19 · react-native-web
+- [Expo Router](https://docs.expo.dev/router/introduction) (rutas por archivos)
+- TypeScript (modo estricto)
+- [Firebase](https://firebase.google.com): Authentication, Cloud Firestore y Cloud Functions
+- expo-notifications (push) y Nodemailer (correo opcional)
+- [Vercel](https://vercel.com) para la versión web
+
+## Empezar
+
+1. Instalar dependencias:
 
    ```bash
    npm install
    ```
 
-2. Start the app
+2. Copiar `.env.example` a `.env` y llenar los datos de tu proyecto de Firebase
+   (*Configuración del proyecto → Tus apps*).
+
+3. Iniciar la app:
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+   Presiona `w` para web, o abre el proyecto en Expo Go / un emulador.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+4. Desplegar reglas, índices y funciones de Firebase:
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+   ```bash
+   npx firebase-tools deploy --only firestore:rules,firestore:indexes,functions
+   ```
 
-## Get a fresh project
+5. Crear el primer administrador: regístrate en la app y, en Firestore, cambia `users/{uid}.role` a `"admin"`.
 
-When you're ready, run:
+## Despliegue en Vercel
 
-```bash
-npm run reset-project
+El proyecto incluye `vercel.json`. Importa el repositorio en Vercel, agrega las variables
+`EXPO_PUBLIC_FIREBASE_*` en *Settings → Environment Variables* y despliega. Después añade el dominio
+`.vercel.app` en *Firebase → Authentication → Settings → Authorized domains*.
+
+## Documentación
+
+Consulta [MANUAL.md](MANUAL.md) para la revisión técnica completa, errores conocidos, ideas a futuro y el
+manual de uso con lo que se debe y no se debe hacer para clientes, administradores y desarrolladores.
+
+## Estructura
+
+```
+app/          Pantallas (auth, client, admin)
+components/   Componentes de interfaz reutilizables
+constants/    Textos (español) y tema de colores
+contexts/     Sesión y perfil del usuario
+services/     Acceso a Firebase
+functions/    Cloud Functions
+utils/        Fechas y diálogos compatibles con web
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Créditos
 
-## Learn more
+Este proyecto se terminó con la ayuda de **[Claude](https://claude.ai)**, el asistente de IA de
+[Anthropic](https://www.anthropic.com), a través de **Claude Code**. Claude revisó el código, encontró y
+corrigió los errores críticos (seguridad de las reglas de Firestore, diálogos en la versión web y rutas
+duplicadas), preparó la configuración de despliegue en Vercel y redactó el manual de uso.
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+¡Gracias, Claude! 🤖
