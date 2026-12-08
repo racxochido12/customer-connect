@@ -4,38 +4,28 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { STRINGS } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSubscription } from '@/hooks/useSubscription';
 import { subscribeAllQuestions } from '@/services/questions';
-import { fetchAllUsers } from '@/services/users';
+import { countUsers } from '@/services/users';
 import type { Question } from '@/types/models';
 
 export default function AdminDashboardScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const { signOut } = useAuth();
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const { data: questions, error, retry } = useSubscription<Question[]>('all-questions', subscribeAllQuestions);
   const [userCount, setUserCount] = useState<number | null>(null);
-  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeAllQuestions(
-      (list) => {
-        setQuestions(list);
-        setReady(true);
-      },
-      () => setReady(true)
-    );
-    return unsub;
-  }, []);
-
-  useEffect(() => {
-    fetchAllUsers()
-      .then((u) => setUserCount(u.length))
-      .catch(() => setUserCount(0));
+    countUsers()
+      .then(setUserCount)
+      .catch(() => setUserCount(null));
   }, []);
 
   async function onLogout() {
@@ -43,7 +33,14 @@ export default function AdminDashboardScreen() {
     router.replace('/(auth)/login');
   }
 
-  if (!ready) {
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
+    );
+  }
+  if (!questions) {
     return (
       <Screen>
         <Loading message={STRINGS.admin.loadingDashboard} />

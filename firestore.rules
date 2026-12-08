@@ -2,6 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Length limits: keep in sync with constants/limits.ts
+
     function signedIn() {
       return request.auth != null;
     }
@@ -11,35 +13,91 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    function str(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+
+      // Self sign-up: always as client, with only the expected fields.
       allow create: if signedIn()
         && request.auth.uid == userId
-        && request.resource.data.role == 'client';
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && request.resource.data.role == 'client'
+        && request.resource.data.email == request.auth.token.email
+        && (request.resource.data.displayName == null || str(request.resource.data.displayName, 1, 100))
+        && request.resource.data.createdAt == request.time;
+
+      // Users may only change their name and push token.
       allow update: if signedIn() && request.auth.uid == userId
-        && request.resource.data.role == resource.data.role;
-      allow update: if isAdmin();
+        && changedOnly(['displayName', 'expoPushToken', 'updatedAt']);
+
+      // Admins may change other users' role (never their own, so there is always one admin left).
+      allow update: if isAdmin()
+        && request.auth.uid != userId
+        && changedOnly(['role'])
+        && request.resource.data.role in ['admin', 'client'];
     }
 
     match /questions/{questionId} {
       allow read: if signedIn() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );
+
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'userEmail', 'subject', 'body', 'status', 'createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.userEmail == request.auth.token.email
-        && request.resource.data.status == 'pending';
-      allow update: if isAdmin();
+        && request.resource.data.status == 'pending'
+        && str(request.resource.data.subject, 1, 120)
+        && str(request.resource.data.body, 1, 2000)
+        && request.resource.data.createdAt == request.time;
+
+      // Answer once: pending -> answered, signed by the admin who answers.
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && changedOnly(['answer', 'status', 'answeredAt', 'answeredBy'])
+        && request.resource.data.status == 'answered'
+        && str(request.resource.data.answer, 1, 4000)
+        && request.resource.data.answeredBy == request.auth.uid
+        && request.resource.data.answeredAt == request.time;
     }
 
     match /company_info/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin()
+        && docId == 'settings'
+        && request.resource.data.keys().hasOnly(
+          ['about', 'mission', 'vision', 'contactEmail', 'contactPhone', 'address', 'updatedAt'])
+        && str(request.resource.data.about, 0, 2000)
+        && str(request.resource.data.mission, 0, 2000)
+        && str(request.resource.data.vision, 0, 2000)
+        && str(request.resource.data.contactEmail, 0, 200)
+        && str(request.resource.data.contactPhone, 0, 200)
+        && str(request.resource.data.address, 0, 200);
     }
 
     match /services/{serviceId} {
+      function validService() {
+        return str(request.resource.data.title, 1, 80)
+          && str(request.resource.data.description, 1, 1000)
+          && str(request.resource.data.icon, 0, 60);
+      }
+
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'description', 'icon', 'createdAt'])
+        && validService()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && changedOnly(['title', 'description', 'icon'])
+        && validService();
+      allow delete: if isAdmin();
     }
   }
 }

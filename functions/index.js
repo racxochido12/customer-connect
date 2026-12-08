@@ -73,7 +73,7 @@ exports.onQuestionAnswered = onDocumentUpdated(
     }
 
     const userId = after.userId;
-    const subjectLine = after.subject || 'Your question';
+    const subjectLine = after.subject || 'Tu pregunta';
 
     const userSnap = await admin.firestore().doc(`users/${userId}`).get();
     const userData = userSnap.data() || {};
@@ -89,16 +89,20 @@ exports.onQuestionAnswered = onDocumentUpdated(
       logger.warn('Could not resolve user email', { userId });
     }
 
-    const title = 'Your question was answered';
+    const title = 'Respondimos tu pregunta';
     const body = `Re: ${subjectLine}`;
 
-    await sendExpoPush(expoPushToken, title, body);
+    try {
+      await sendExpoPush(expoPushToken, title, body);
+    } catch (e) {
+      logger.error('Expo push failed', e);
+    }
 
     try {
       await sendEmailIfConfigured(
         userEmail,
         title,
-        `We replied to your question "${subjectLine}". Open the Customer Connect app to read the full answer.`
+        `Respondimos tu pregunta "${subjectLine}". Abre la app Customer Connect para leer la respuesta completa.`
       );
     } catch (e) {
       logger.error('Email send failed', e);

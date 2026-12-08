@@ -6,17 +6,17 @@ ven sus servicios, envían preguntas y reciben las respuestas; los administrador
 ## Funciones
 
 **Cliente** (`/client`)
-- Registro e inicio de sesión con correo y contraseña.
+- Registro e inicio de sesión con correo y contraseña, con recuperación de contraseña.
 - Información de la empresa: acerca de, misión, visión y contacto.
 - Catálogo de servicios.
 - Enviar preguntas y ver el historial con su estado (*Pendiente* / *Respondida*).
-- Contacto directo: correo, llamada y mapa.
+- Contacto directo: correo, llamada y mapa (Google Maps incrustado en web).
 - Notificación push cuando una pregunta recibe respuesta (móvil).
 
 **Administrador** (`/admin`)
 - Panel con preguntas pendientes, respondidas y número de usuarios.
-- Responder preguntas, con filtros.
-- Ver usuarios registrados.
+- Buscar, filtrar y responder preguntas.
+- Buscar usuarios y darles o quitarles el rol de administrador.
 - Editar la información de la empresa.
 - Crear, editar y borrar servicios.
 
@@ -27,6 +27,7 @@ ven sus servicios, envían preguntas y reciben las respuestas; los administrador
 - TypeScript (modo estricto)
 - [Firebase](https://firebase.google.com): Authentication, Cloud Firestore y Cloud Functions
 - expo-notifications (push) y Nodemailer (correo opcional)
+- Pruebas de reglas con el emulador de Firestore y CI en GitHub Actions
 - [Vercel](https://vercel.com) para la versión web
 
 ## Empezar
@@ -55,6 +56,19 @@ ven sus servicios, envían preguntas y reciben las respuestas; los administrador
    ```
 
 5. Crear el primer administrador: regístrate en la app y, en Firestore, cambia `users/{uid}.role` a `"admin"`.
+   Los siguientes se crean desde la pantalla **Usuarios**.
+
+## Comprobaciones
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm run test:rules  # Pruebas de firestore.rules (necesita Java 11+)
+npm run check       # Las tres anteriores
+npm run build:web   # Build estático para Vercel
+```
+
+GitHub Actions ejecuta todo esto en cada push a `main` y en cada pull request.
 
 ## Despliegue en Vercel
 
@@ -74,16 +88,20 @@ app/          Pantallas (auth, client, admin)
 components/   Componentes de interfaz reutilizables
 constants/    Textos (español) y tema de colores
 contexts/     Sesión y perfil del usuario
+hooks/        Sesión y suscripciones en tiempo real con reintento
 services/     Acceso a Firebase
 functions/    Cloud Functions
-utils/        Fechas y diálogos compatibles con web
+tests/        Pruebas de las reglas de Firestore
+utils/        Fechas, íconos y diálogos compatibles con web
 ```
 
 ## Créditos
 
 Este proyecto se terminó con la ayuda de **[Claude](https://claude.ai)**, el asistente de IA de
 [Anthropic](https://www.anthropic.com), a través de **Claude Code**. Claude revisó el código, encontró y
-corrigió los errores críticos (seguridad de las reglas de Firestore, diálogos en la versión web y rutas
-duplicadas), preparó la configuración de despliegue en Vercel y redactó el manual de uso.
+corrigió todos los errores encontrados (seguridad de las reglas de Firestore, diálogos en la versión web,
+rutas duplicadas, sesión persistente en móvil y manejo de errores), implementó nuevas funciones (recuperar
+contraseña, gestión de administradores, mapa, búsqueda), añadió pruebas automáticas y CI, preparó el despliegue
+en Vercel y redactó el manual de uso.
 
 ¡Gracias, Claude! 🤖

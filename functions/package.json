@@ -2,7 +2,7 @@
   "name": "customer-connect-functions",
   "description": "Cloud Functions: notify clients when a question is answered (Expo push + optional email)",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "scripts": {

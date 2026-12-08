@@ -21,13 +21,17 @@ export default function RegisterScreen() {
 
   async function onSubmit() {
     setError('');
+    if (!email.trim() || !password) {
+      setError(STRINGS.auth.enterEmailAndPassword);
+      return;
+    }
     if (password.length < 6) {
       setError(STRINGS.auth.passwordMinLength);
       return;
     }
     setLoading(true);
     try {
-      await registerWithEmail(email, password, displayName, 'client');
+      await registerWithEmail(email, password, displayName);
       router.replace('/');
     } catch (e: unknown) {
       setError(formatAuthError(e));
@@ -57,6 +61,7 @@ export default function RegisterScreen() {
         <TextField
           label={STRINGS.auth.password}
           secureTextEntry
+          autoComplete="new-password"
           value={password}
           onChangeText={setPassword}
         />

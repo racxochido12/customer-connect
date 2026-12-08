@@ -1,33 +1,30 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { STRINGS } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSubscription } from '@/hooks/useSubscription';
 import { subscribeServices } from '@/services/services';
 import type { Service } from '@/types/models';
+import { isValidIonicon } from '@/utils/icons';
 
 export default function ClientServicesScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
-  const [items, setItems] = useState<Service[]>([]);
-  const [ready, setReady] = useState(false);
+  const { data: items, error, retry } = useSubscription<Service[]>('services', subscribeServices);
 
-  useEffect(() => {
-    const unsub = subscribeServices(
-      (list) => {
-        setItems(list);
-        setReady(true);
-      },
-      () => setReady(true)
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
     );
-    return unsub;
-  }, []);
-
-  if (!ready) {
+  }
+  if (!items) {
     return (
       <Screen>
         <Loading message={STRINGS.client.loadingServices} />
@@ -49,7 +46,7 @@ export default function ClientServicesScreen() {
       {items.map((s) => {
         const iconName = (s.icon ?? '').trim();
         return (
-          <Pressable
+          <View
             key={s.id}
             style={[
               styles.card,
@@ -64,14 +61,14 @@ export default function ClientServicesScreen() {
                   styles.iconWrap,
                   { borderColor: palette.tint, backgroundColor: `${palette.tint}22` },
                 ]}>
-                {iconName ? <Ionicons name={iconName as any} size={20} color={palette.tint} /> : null}
+                {iconName && isValidIonicon(iconName) ? <Ionicons name={iconName} size={20} color={palette.tint} /> : null}
               </View>
               <View style={styles.body}>
                 <Text style={[styles.serviceTitle, { color: palette.text }]}>{s.title}</Text>
                 <Text style={[styles.serviceDesc, { color: palette.text }]}>{s.description}</Text>
               </View>
             </View>
-          </Pressable>
+          </View>
         );
       })}
     </Screen>

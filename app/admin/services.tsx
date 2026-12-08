@@ -4,13 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { TextField } from '@/components/ui/TextField';
-import { confirmAsync, notify } from '@/utils/dialog';
+import { LIMITS } from '@/constants/limits';
 import { STRINGS, formatAuthError } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuth } from '@/hooks/useAuth';
+import { useSubscription } from '@/hooks/useSubscription';
 import {
   createService,
   deleteService,
@@ -18,31 +20,22 @@ import {
   updateService,
 } from '@/services/services';
 import type { Service } from '@/types/models';
+import { confirmAsync, notify } from '@/utils/dialog';
+import { isValidIonicon } from '@/utils/icons';
 
 export default function AdminServicesScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const { user } = useAuth();
 
-  const [items, setItems] = useState<Service[]>([]);
-  const [ready, setReady] = useState(false);
+  const { data, error, retry } = useSubscription<Service[]>('services', subscribeServices);
+  const items = useMemo(() => data ?? [], [data]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const unsub = subscribeServices(
-      (list) => {
-        setItems(list);
-        setReady(true);
-      },
-      () => setReady(true)
-    );
-    return unsub;
-  }, []);
 
   const selected = useMemo(
     () => (selectedId ? items.find((x) => x.id === selectedId) ?? null : null),
@@ -79,23 +72,20 @@ export default function AdminServicesScreen() {
       notify(STRINGS.common.validation, STRINGS.admin.enterTitleAndDescription);
       return;
     }
+    const iconName = icon.trim();
+    if (iconName && !isValidIonicon(iconName)) {
+      notify(STRINGS.common.validation, STRINGS.admin.invalidIcon);
+      return;
+    }
     setSaving(true);
     try {
       if (selectedId) {
-        await updateService(selectedId, {
-          title,
-          description,
-          icon: icon.trim() || undefined,
-        });
+        await updateService(selectedId, { title, description, icon: iconName || undefined });
         notify(STRINGS.common.saved, STRINGS.admin.serviceSaved);
         return;
       }
 
-      await createService({
-        title,
-        description,
-        icon: icon.trim() || undefined,
-      });
+      await createService({ title, description, icon: iconName || undefined });
       notify(STRINGS.common.saved, STRINGS.admin.serviceSaved);
       onCancelEdit();
     } catch (e: unknown) {
@@ -129,7 +119,14 @@ export default function AdminServicesScreen() {
     }
   }
 
-  if (!ready) {
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
+    );
+  }
+  if (!data) {
     return (
       <Screen>
         <Loading message={STRINGS.admin.loadingServices} />
@@ -148,12 +145,14 @@ export default function AdminServicesScreen() {
           label={STRINGS.admin.serviceTitleField}
           value={title}
           onChangeText={setTitle}
+          maxLength={LIMITS.serviceTitle}
           autoCapitalize="words"
         />
         <TextField
           label={STRINGS.admin.serviceDescriptionField}
           value={description}
           onChangeText={setDescription}
+          maxLength={LIMITS.serviceDescription}
           multiline
           style={styles.area}
         />
@@ -161,7 +160,8 @@ export default function AdminServicesScreen() {
           label={STRINGS.admin.serviceIconField}
           value={icon}
           onChangeText={setIcon}
-          placeholder="Ej: build-outline"
+          placeholder={STRINGS.admin.serviceIconPlaceholder}
+          maxLength={LIMITS.serviceIcon}
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -182,7 +182,7 @@ export default function AdminServicesScreen() {
         </View>
       </View>
 
-      <Text style={[styles.listTitle, { color: palette.text }]}>{'Servicios disponibles'}</Text>
+      <Text style={[styles.listTitle, { color: palette.text }]}>{STRINGS.admin.servicesListTitle}</Text>
 
       {items.length ? (
         items.map((s) => {
@@ -205,7 +205,7 @@ export default function AdminServicesScreen() {
                     styles.iconWrap,
                     { borderColor: palette.tint, backgroundColor: `${palette.tint}22` },
                   ]}>
-                  {iconName ? <Ionicons name={iconName as any} size={20} color={palette.tint} /> : null}
+                  {isValidIonicon(iconName) ? <Ionicons name={iconName} size={20} color={palette.tint} /> : null}
                 </View>
                 <View style={styles.cardBody}>
                   <Text style={[styles.serviceTitle, { color: palette.text }]}>{s.title}</Text>

@@ -1,6 +1,7 @@
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDocs, orderBy, query, updateDoc } from 'firebase/firestore';
+
 import { db } from '@/services/firebase';
-import type { UserProfile } from '@/types/models';
+import type { UserProfile, UserRole } from '@/types/models';
 
 const USERS = 'users';
 
@@ -18,4 +19,15 @@ export async function fetchAllUsers(): Promise<UserProfile[]> {
       createdAt: data.createdAt,
     } as UserProfile;
   });
+}
+
+/** Counts users on the server without downloading every document. */
+export async function countUsers(): Promise<number> {
+  const snap = await getCountFromServer(collection(db, USERS));
+  return snap.data().count;
+}
+
+/** Admin only (enforced by firestore.rules). */
+export async function setUserRole(uid: string, role: UserRole): Promise<void> {
+  await updateDoc(doc(db, USERS, uid), { role });
 }

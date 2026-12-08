@@ -1,6 +1,7 @@
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
+
+import { createAuth } from '@/services/firebaseAuth';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '',
@@ -11,22 +12,6 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? '',
 };
 
-function getFirebaseApp(): FirebaseApp {
-  if (getApps().length) {
-    return getApps()[0]!;
-  }
-  return initializeApp(firebaseConfig);
-}
-
-export const app = getFirebaseApp();
-
-function createAuth(): Auth {
-  return getAuth(app);
-}
-
-export const auth = createAuth();
-export const db = getFirestore(app);
-
 export function isFirebaseConfigured(): boolean {
   return Boolean(
     firebaseConfig.apiKey &&
@@ -35,3 +20,24 @@ export function isFirebaseConfigured(): boolean {
       firebaseConfig.authDomain
   );
 }
+
+// Firebase Auth throws `auth/invalid-api-key` at import time when the key is empty,
+// which would crash the app before it can show the "configure your .env" hint.
+// Placeholders let the module load; AuthContext never talks to Firebase in that case.
+const PLACEHOLDER_CONFIG = {
+  apiKey: 'not-configured',
+  authDomain: 'not-configured.firebaseapp.com',
+  projectId: 'not-configured',
+  appId: 'not-configured',
+};
+
+function getFirebaseApp(): FirebaseApp {
+  if (getApps().length) {
+    return getApps()[0]!;
+  }
+  return initializeApp(isFirebaseConfigured() ? firebaseConfig : PLACEHOLDER_CONFIG);
+}
+
+export const app = getFirebaseApp();
+export const auth = createAuth(app);
+export const db = getFirestore(app);

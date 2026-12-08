@@ -1,19 +1,19 @@
 # Customer Connect — Revisión técnica y Manual de uso
 
-> Fecha de revisión: 3 de diciembre de 2026 · Versión de la app: 1.0.0 (sin terminar)
+> Última actualización: 8 de diciembre de 2026 · Versión de la app: 1.1.0 (estable)
 
 ---
 
-## 0. Aclaración importante: qué es realmente este proyecto
+## 0. Qué es este proyecto
 
 Aunque el proyecto se recordaba como una "página de apuestas", **el código no contiene nada de apuestas**
-(no hay cuotas, eventos, saldo, billetera ni tickets). Lo que existe es **Customer Connect**, una app de
+(no hay cuotas, eventos, saldo, billetera ni tickets). Es **Customer Connect**, una app de
 **atención al cliente** con dos roles:
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Cliente** | Registrarse, ver información de la empresa (misión, visión), ver servicios, enviar preguntas, ver el historial de respuestas y contactar (correo, teléfono, mapa). |
-| **Administrador** | Ver un panel con estadísticas, responder preguntas, ver usuarios registrados, editar la información de la empresa y crear/editar/borrar servicios. |
+| **Cliente** | Registrarse, recuperar su contraseña, ver la información de la empresa (misión, visión), ver los servicios, enviar preguntas, ver el historial de respuestas y contactar a la empresa (correo, teléfono y mapa). |
+| **Administrador** | Ver un panel con estadísticas, buscar y responder preguntas, buscar usuarios y darles o quitarles el rol de administrador, editar la información de la empresa y crear, editar o borrar servicios. |
 
 Cuando un admin responde, una **Cloud Function** avisa al cliente con una notificación push (Expo) y,
 opcionalmente, un correo (SMTP).
@@ -29,102 +29,99 @@ opcionalmente, un correo (SMTP).
 | Navegación | **Expo Router** (rutas por archivos: `(auth)`, `/client`, `/admin`) | 6.0 |
 | Lenguaje | **TypeScript** (modo `strict`) | 5.9 |
 | Backend | **Firebase**: Authentication (correo/contraseña) + **Cloud Firestore** | SDK web 12.x |
-| Funciones servidor | **Firebase Cloud Functions v2** (Node 20) + `firebase-admin` + **Nodemailer** | functions 6.x |
+| Funciones servidor | **Firebase Cloud Functions v2** (Node 22) + `firebase-admin` + **Nodemailer** | functions 6.x |
 | Notificaciones | **expo-notifications** + API de Expo Push | 0.32 |
 | Íconos | `@expo/vector-icons` (Ionicons) | 15 |
-| Calidad | ESLint (`eslint-config-expo`), React Compiler experimental, rutas tipadas | — |
+| Pruebas | `@firebase/rules-unit-testing` + emulador de Firestore + `node --test` | 5.x |
+| Calidad | ESLint (`eslint-config-expo`), React Compiler experimental, rutas tipadas, GitHub Actions | — |
 | Hosting web | **Vercel** (sitio estático generado con `expo export`) | — |
 
 ### Estructura
 
 ```
 app/
-  index.tsx              → decide a dónde mandar al usuario según su rol
-  (auth)/login, register
-  client/index, services, ask, history, contact   → URLs /client/...
-  admin/index, questions, users, company, services → URLs /admin/...
-components/              → Screen, Button, TextField, Loading
-constants/strings.ts     → todos los textos en español (listo para i18n)
-contexts/AuthContext.tsx → sesión + perfil + token push
-services/                → acceso a Firebase (auth, company, questions, services, users, notifications)
-utils/dialog.ts          → notify() y confirmAsync(): alertas que funcionan en web y móvil
-functions/index.js       → Cloud Function onQuestionAnswered
-firestore.rules          → reglas de seguridad
-vercel.json              → configuración de despliegue web
+  index.tsx                → decide a dónde mandar al usuario según su rol
+  (auth)/login, register   → URLs /login y /register
+  client/…                 → URLs /client/... (empresa, servicios, preguntar, historial, contacto)
+  admin/…                  → URLs /admin/...  (panel, preguntas, usuarios, empresa, servicios)
+components/                → Screen, Button, TextField, Loading, ErrorState, MapPreview
+constants/strings.ts       → todos los textos en español (listo para i18n)
+constants/limits.ts        → límites de longitud (iguales a los de firestore.rules)
+contexts/AuthContext.tsx   → sesión, perfil y token push
+hooks/useSubscription.ts   → suscripciones en tiempo real con carga, error y reintento
+services/                  → acceso a Firebase (auth, company, questions, services, users, notifications)
+services/firebaseAuth*.ts  → sesión persistente: navegador en web, AsyncStorage en móvil
+utils/dialog.ts            → notify() y confirmAsync(): alertas que funcionan en web y móvil
+utils/icons.ts             → valida nombres de íconos de Ionicons
+functions/index.js         → Cloud Function onQuestionAnswered
+firestore.rules            → reglas de seguridad
+tests/                     → pruebas de las reglas de Firestore
+.github/workflows/ci.yml   → integración continua (CI)
+vercel.json                → configuración de despliegue web
 ```
 
 ---
 
 ## 2. Estado verificado
 
-| Prueba | Resultado |
-|---|---|
-| `npx tsc --noEmit` (tipos) | ✅ Sin errores |
-| `npx expo lint` | ✅ Sin advertencias |
-| `npx expo export --platform web` | ✅ Compila; 17 rutas estáticas sin duplicados; bundle JS de **3.21 MB** |
-| Pruebas automáticas | ❌ No existen |
+| Prueba | Comando | Resultado |
+|---|---|---|
+| Tipos | `npm run typecheck` | ✅ Sin errores (también sin los tipos generados, como en CI) |
+| Lint | `npm run lint` | ✅ Sin advertencias |
+| Reglas de Firestore | `npm run test:rules` | ✅ 16 de 16 pruebas pasan en el emulador |
+| Build web | `npm run build:web` | ✅ 17 rutas estáticas sin duplicados; bundle JS de 3.22 MB |
+| Prueba en navegador | build estático servido en local | ✅ Login, validaciones y redirección de `/admin` sin sesión; sin errores en consola |
+| Cloud Function | `node --check functions/index.js` | ✅ Sintaxis válida |
+| Android / iOS | — | ⚠️ No se probó en un dispositivo |
+| Flujo completo con Firebase real | — | ⚠️ No se probó (registro, preguntas y respuestas contra tu proyecto) |
+
+`npm run check` ejecuta tipos, lint y pruebas de reglas de una vez. GitHub Actions corre todo esto, más el
+build web, en cada push a `main` y en cada pull request.
 
 ---
 
-## 3. Errores encontrados
+## 3. Errores encontrados y cómo se resolvieron
 
-Ordenados de más grave a menos grave.
+Todos los errores de la revisión inicial están **resueltos**.
 
 ### 🔴 Críticos / seguridad
 
-1. ✅ **ARREGLADO** — **Un cliente podía hacer que la Cloud Function envíe correos a cualquier dirección.**
-   `firestore.rules` valida `userId` al crear una pregunta, pero **no valida `userEmail`**. La función
-   `onQuestionAnswered` (`functions/index.js:76`) envía el correo a `after.userEmail`. Un usuario malicioso
-   puede crear preguntas con el correo de un tercero.
-   **Solución aplicada:** la regla `create` exige `userEmail == request.auth.token.email`, y la función ahora obtiene
-   el correo desde Firebase Auth (`admin.auth().getUser`) en vez de confiar en el documento.
-   ⚠️ Hay que **desplegar** reglas y función para que tome efecto (ver sección 6).
-
-2. ✅ **ARREGLADO** — **Las alertas no funcionaban en la versión web (Vercel).** En `react-native-web`, `Alert.alert()` es una
-   función vacía. Consecuencias en web:
-   - "Pregunta enviada", "Guardado", mensajes de error y validaciones **nunca se muestran**.
-   - **Borrar un servicio es imposible** (`app/admin/services.tsx`): el botón de confirmación vive dentro de `Alert`.
-   **Solución aplicada:** nuevo `utils/dialog.ts` con `notify()` y `confirmAsync()` (usa `window.alert`/`window.confirm` en web
-   y `Alert` en móvil). Todas las pantallas lo usan; borrar servicios ya funciona en web.
-
-3. ✅ **ARREGLADO** — **Rutas duplicadas en web.** Los grupos `(admin)` y `(client)` no agregan segmento a la URL, así que
-   `/(admin)/services` y `/(client)/services` son **ambos `/services`**, y `app/index.tsx`, `(admin)/index` y
-   `(client)/index` son **todos `/`**. En web, al recargar la página o compartir un enlace, el usuario cae en la
-   pantalla equivocada o es redirigido al inicio.
-   **Solución aplicada:** las carpetas se renombraron a `app/admin` y `app/client`; ahora las URLs son `/admin/...` y
-   `/client/...`, únicas y recargables.
+| # | Problema | Solución |
+|---|---|---|
+| 1 | Un cliente podía hacer que la Cloud Function enviara correos a cualquier dirección (`userEmail` sin validar). | Las reglas exigen `userEmail == request.auth.token.email`, y la función obtiene el correo desde Firebase Auth. |
+| 2 | `Alert.alert` no hace nada en web: no se veían mensajes y era imposible borrar servicios. | `utils/dialog.ts` con `notify()` y `confirmAsync()` (diálogos del navegador en web, nativos en móvil). |
+| 3 | Rutas duplicadas en web (`/services`, `/`): al recargar, el usuario caía en la pantalla equivocada. | Carpetas `app/admin` y `app/client`, con URLs únicas `/admin/...` y `/client/...`. |
 
 ### 🟠 Importantes
 
-4. **La sesión no persiste en Android/iOS.** `services/firebase.ts` usa `getAuth()`, que en React Native guarda la
-   sesión solo en memoria: al cerrar la app, el usuario debe volver a iniciar sesión. Ya está instalado
-   `@react-native-async-storage/async-storage`, pero no se usa.
-   **Arreglo:** `initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) })` en nativo.
-
-5. **El aviso "configura tu .env" nunca aparece.** Si faltan las variables, Firebase lanza `auth/invalid-api-key`
-   al importar `services/firebase.ts`, antes de que `isFirebaseConfigured()` se evalúe → pantalla en blanco.
-   **Arreglo:** no inicializar Auth/Firestore si `isFirebaseConfigured()` es falso.
-
-6. **Pantallas cargando para siempre.** En `app/client/index.tsx:33`, `app/client/contact.tsx:40` y
-   `app/admin/company.tsx:44`, si Firestore devuelve error se pone `ready = true` pero `info` queda `null`,
-   y la condición `!ready || !info` deja el spinner infinito. **Arreglo:** mostrar un mensaje de error con botón "Reintentar".
-
-7. **Responder una pregunta puede fallar en silencio.** `onSendAnswer` en `app/admin/questions.tsx:57` tiene
-   `try/finally` sin `catch`: si falla, el admin no se entera.
-
-8. **Cloud Functions en Node 20.** Node 20 llegó a fin de vida (abril 2026). Cambiar `functions/package.json` → `"node": "22"`.
+| # | Problema | Solución |
+|---|---|---|
+| 4 | La sesión no persistía en Android/iOS. | `services/firebaseAuth.native.ts` usa `initializeAuth` con `AsyncStorage`. |
+| 5 | Sin `.env`, Firebase lanzaba `auth/invalid-api-key` y la app quedaba en blanco. | Configuración de relleno cuando faltan las variables; la app muestra el aviso de configuración. |
+| 6 | Pantallas cargando para siempre si Firestore fallaba. | Hook `useSubscription` + componente `ErrorState` con botón **Reintentar** en todas las pantallas. Si falla la carga del perfil, también aparece **Reintentar** en lugar de un spinner infinito. |
+| 7 | Responder una pregunta podía fallar en silencio. | Manejo de errores con mensaje, más una confirmación antes de enviar (la respuesta no se puede editar). |
+| 8 | Cloud Functions en Node 20 (fin de vida). | Actualizado a Node 22. |
 
 ### 🟡 Menores
 
-9. Carrera al registrarse: `onAuthStateChanged` puede crear el perfil (sin nombre) antes que `registerWithEmail`; el segundo `setDoc` lo sobrescribe. Funciona, pero hace escrituras dobles.
-10. El panel admin descarga **todos** los usuarios solo para contarlos (`app/admin/index.tsx:36`). Usar `getCountFromServer`.
-11. Las reglas no validan longitud ni campos extra (un cliente podría crear una pregunta con campo `answer` ya escrito o textos de 1 MB).
-12. Textos sueltos fuera de `strings.ts`: `'Servicios disponibles'`, `'Agrega una dirección en el panel admin.'`, `'Ej: build-outline'`.
-13. La Cloud Function envía notificaciones **en inglés** mientras la app está en español.
-14. Las tarjetas de servicio del cliente son `Pressable` pero no hacen nada al tocarlas.
-15. Quedan archivos de la plantilla de Expo sin usar: `hello-wave.tsx`, `parallax-scroll-view.tsx`, `external-link.tsx`, `haptic-tab.tsx`, `collapsible.tsx`, imágenes `react-logo*`, `scripts/reset-project.js`. El `README.md` es el de la plantilla.
-16. No hay forma de promover a alguien a admin desde la app (hay que editar Firestore a mano).
-17. El "mapa" en Contacto es solo un texto "Mapa (pendiente)".
+| # | Problema | Solución |
+|---|---|---|
+| 9 | Carrera al registrarse: el perfil se escribía dos veces y podía quedar sin nombre. | `registerWithEmail` es el único que crea el perfil; `AuthContext` espera a que termine. |
+| 10 | El panel descargaba todos los usuarios para contarlos. | `getCountFromServer`. |
+| 11 | Las reglas no validaban campos ni longitudes. | Reglas con `hasOnly`, límites de longitud, `createdAt == request.time`, respuesta única y firmada, y cambios de rol limitados. Probado con 16 pruebas. |
+| 12 | Textos fuera de `strings.ts`. | Movidos a `constants/strings.ts`. |
+| 13 | La Cloud Function notificaba en inglés. | Mensajes en español. |
+| 14 | Las tarjetas de servicio eran botones que no hacían nada. | Ahora son tarjetas normales. |
+| 15 | Archivos sobrantes de la plantilla de Expo. | Eliminados (componentes, imágenes `react-logo*` y `scripts/reset-project.js`). README reescrito. |
+| 16 | No se podía promover admins desde la app. | Botón en **Usuarios** (con confirmación; nadie puede cambiar su propio rol). |
+| 17 | El mapa era un texto "pendiente". | Google Maps incrustado en web; en móvil, la dirección con el botón **Abrir mapa**. |
+
+### Mejoras adicionales de estabilidad
+- Si falla la notificación push al iniciar sesión, ya no bloquea el acceso.
+- Si llega una actualización en tiempo real mientras el admin edita la empresa, ya no borra lo que estaba escribiendo.
+- El correo de contacto de la empresa se valida antes de guardar.
+- Los nombres de íconos de servicios se validan; un nombre inválido ya no muestra un "?".
+- Contador de caracteres y límites en los formularios, iguales a los de las reglas.
 
 ---
 
@@ -133,8 +130,8 @@ Ordenados de más grave a menos grave.
 ### Fortalezas
 - **Arquitectura limpia:** pantallas → servicios → Firebase. Ninguna pantalla habla con Firebase directamente.
 - **Un solo código para web, Android e iOS.**
-- **TypeScript estricto** sin errores y lint limpio.
-- **Tiempo real:** preguntas, servicios e info de empresa se actualizan solos (`onSnapshot`).
+- **TypeScript estricto**, lint limpio y **reglas de seguridad probadas automáticamente**.
+- **Tiempo real** con manejo de errores y reintento.
 - **Seguridad por roles en el servidor** (reglas de Firestore), no solo ocultando botones.
 - **Textos centralizados** en `constants/strings.ts`, listos para otros idiomas.
 - **Modo claro/oscuro** automático.
@@ -148,34 +145,38 @@ Ordenados de más grave a menos grave.
 ### Desventajas
 - Fuerte dependencia de Firebase (vendor lock-in) y costo por lectura: `isAdmin()` hace un `get()` extra en cada petición.
 - Bundle web pesado (3.2 MB) para una app pequeña.
-- Sin pruebas automáticas, sin CI.
-- La experiencia web está por detrás de la móvil (alertas, URLs duplicadas, sin notificaciones push en web).
 - Sin paginación: con miles de preguntas, el admin descarga todo.
+- Sin notificaciones push en web.
+- Las pantallas no tienen pruebas automáticas; solo las reglas.
 
 ---
 
-## 5. Ideas nuevas para implementar
+## 5. Ideas
 
-**Rápidas (1–2 días)**
-- Helper de alertas/confirmaciones compatible con web.
-- Pantalla de error con "Reintentar".
-- Recuperar contraseña (`sendPasswordResetEmail`).
-- Promover/degradar admins desde la pantalla Usuarios.
-- Mapa real (Google Maps embebido en web, `react-native-maps` en móvil).
+### ✅ Implementadas
+- Diálogos compatibles con web.
+- Pantalla de error con **Reintentar**.
+- Recuperar contraseña (`sendPasswordResetEmail`), sin revelar si el correo existe.
+- Dar o quitar el rol de administrador desde **Usuarios**.
+- Mapa real en web (Google Maps incrustado).
+- Búsqueda en preguntas y en usuarios.
+- Pruebas automáticas de las reglas con el emulador de Firestore, y CI en GitHub Actions.
 
+### Pendientes (funciones nuevas, no necesarias para la estabilidad)
 **Medianas**
 - **Conversación por pregunta** (hilo de mensajes en vez de una sola respuesta).
-- Búsqueda y paginación en preguntas del admin.
+- Paginación en preguntas del admin.
 - Adjuntar imágenes a las preguntas (Firebase Storage).
 - Respuestas predefinidas (plantillas) para el admin.
-- Notificaciones push web (Firebase Cloud Messaging).
+- Notificaciones push en web (Firebase Cloud Messaging).
 - Custom Claims de Firebase para el rol admin (más rápido y barato que `get()` en reglas).
+- Mapa embebido en móvil (`react-native-maps`, requiere claves de API).
 
 **Grandes**
 - Asistente con IA que sugiera respuestas al admin a partir de preguntas anteriores y del catálogo de servicios.
-- Panel de métricas: tiempo promedio de respuesta, preguntas por servicio, satisfacción (calificación 1–5 por respuesta).
+- Panel de métricas: tiempo promedio de respuesta, preguntas por servicio, satisfacción (calificación 1–5).
 - Multiempresa (cada empresa con su propio espacio).
-- Pruebas (Jest + React Native Testing Library) y emulador de Firestore para probar reglas; CI en GitHub Actions.
+- Pruebas de pantallas (Jest + React Native Testing Library).
 
 **Si se quiere retomar la idea de apuestas:** sería un proyecto prácticamente nuevo (eventos, cuotas, saldo,
 transacciones atómicas en servidor). Además requiere licencia de juego en el país donde opere, verificación de
@@ -184,33 +185,30 @@ empezar en modo "puntos sin valor monetario" (predicciones entre amigos) para ev
 
 ---
 
-## 6. Despliegue en Vercel
+## 6. Despliegue
 
-Ya se agregó `vercel.json`:
-
-```json
-{
-  "framework": null,
-  "installCommand": "npm install",
-  "buildCommand": "npx expo export --platform web",
-  "outputDirectory": "dist",
-  "cleanUrls": true
-}
-```
-
-### Pasos
-1. Subir el proyecto a GitHub (sin el archivo `.env`).
-2. En vercel.com → **Add New → Project** → importar el repositorio.
-3. En **Settings → Environment Variables** agregar las 6 variables `EXPO_PUBLIC_FIREBASE_*` (los mismos valores del `.env`).
-4. **Deploy.**
-5. En **Firebase Console → Authentication → Settings → Authorized domains**, agregar el dominio `tu-proyecto.vercel.app`.
-6. Desplegar reglas, índices y funciones desde la terminal (Vercel **no** hace esto):
+### 6.1 Firebase (hacerlo primero)
+Las reglas y la función protegen los datos; **Vercel no las despliega**:
 
 ```powershell
 npx firebase-tools deploy --only firestore:rules,firestore:indexes,functions
 ```
 
-7. Crear el primer admin: registrarse en la app y, en Firestore, cambiar `users/{uid}.role` a `"admin"`.
+> ⚠️ Las reglas nuevas rechazan documentos con campos inesperados. Si ya tenías datos de pruebas antiguos,
+> revisa que sigan el formato actual (sección 7.3).
+
+En **Firebase Console → Authentication → Templates** puedes traducir al español el correo de recuperación de contraseña.
+
+### 6.2 Vercel
+`vercel.json` ya está configurado (`npx expo export --platform web` → carpeta `dist`, con URLs limpias).
+
+1. Subir el proyecto a GitHub (sin el archivo `.env`).
+2. En vercel.com → **Add New → Project** → importar el repositorio.
+3. En **Settings → Environment Variables** agregar las 6 variables `EXPO_PUBLIC_FIREBASE_*` (los mismos valores del `.env`).
+4. **Deploy.**
+5. En **Firebase Console → Authentication → Settings → Authorized domains**, agregar el dominio `tu-proyecto.vercel.app`.
+6. Crear el primer admin: registrarse en la app y, **solo esta vez**, en Firestore cambiar `users/{uid}.role` a `"admin"`.
+   Los siguientes administradores se crean desde **Usuarios** en la app.
 
 > Las variables `EXPO_PUBLIC_*` se incrustan en el JavaScript al compilar: si las cambias en Vercel, hay que **volver a desplegar**.
 
@@ -223,43 +221,46 @@ npx firebase-tools deploy --only firestore:rules,firestore:indexes,functions
 | ✅ Debe hacer | ❌ No debe hacer |
 |---|---|
 | Registrarse con un correo real y una contraseña de al menos 6 caracteres. | Usar la misma contraseña de su banco o correo personal. |
-| Escribir un **asunto** corto y una **pregunta** clara antes de enviar. | Enviar la misma pregunta varias veces (todas quedan registradas). |
-| Revisar la pestaña **Historial** para ver si su pregunta pasó de *Pendiente* a *Respondida*. | Compartir datos sensibles (contraseñas, números de tarjeta) dentro de una pregunta. |
+| Si olvida la contraseña, escribir su correo y tocar **¿Olvidaste tu contraseña?**. | Pedir la contraseña al administrador: nadie puede verla. |
+| Escribir un **asunto** corto (máx. 120 caracteres) y una **pregunta** clara (máx. 2000). | Enviar la misma pregunta varias veces (todas quedan registradas). |
+| Revisar **Historial** para ver si su pregunta pasó de *Pendiente* a *Respondida*. | Compartir datos sensibles (contraseñas, números de tarjeta) dentro de una pregunta. |
 | Aceptar las notificaciones en el móvil para enterarse de las respuestas. | Esperar notificaciones push en la versión web (no están soportadas). |
-| Usar **Contacto** para llamar, escribir o abrir el mapa. | Intentar acceder a rutas de administración: el sistema lo redirige. |
-| Cerrar sesión en equipos compartidos (pestaña **Empresa → Cerrar sesión**). | — |
+| Usar **Contacto** para escribir, llamar o ver el mapa. | Intentar entrar a `/admin`: el sistema lo redirige. |
+| Si aparece "No se pudo cargar la información", revisar la conexión y tocar **Reintentar**. | — |
+| Cerrar sesión en equipos compartidos (**Empresa → Cerrar sesión**). | — |
 
 ### 7.2 Administrador
 
 | ✅ Debe hacer | ❌ No debe hacer |
 |---|---|
 | Revisar el **Panel** para ver cuántas preguntas están pendientes. | Compartir su cuenta: todas las respuestas quedan firmadas con su `uid`. |
-| En **Preguntas**, filtrar por *Pendientes*, tocar una tarjeta y escribir la respuesta. | Responder sin revisar: **una respuesta no se puede editar** después de enviada. |
-| Mantener actualizada la info de **Empresa** (misión, visión, correo, teléfono, dirección). | Dejar vacío el correo de contacto: los clientes no podrán escribir. |
-| En **Servicios**, usar nombres de íconos válidos de Ionicons (ej. `build-outline`, `cart-outline`). | Escribir nombres de íconos inventados: el ícono no se mostrará. |
-| Confirmar el borrado de un servicio en el diálogo (web o móvil). | Borrar servicios sin revisar: el borrado es permanente. |
-| Promover nuevos admins editando `role` en Firestore con cuidado. | Cambiar el rol de usuarios sin necesidad, ni borrar documentos de `users`. |
+| En **Preguntas**, usar el buscador y el filtro *Pendientes*, tocar una tarjeta y responder. | Responder sin revisar: **una respuesta no se puede editar** (la app pide confirmación). |
+| Mantener actualizada la información de **Empresa** con un correo de contacto válido. | Dejar vacío el correo de contacto: los clientes no podrán escribir. |
+| En **Servicios**, usar nombres de íconos válidos de Ionicons (ej. `build-outline`, `cart-outline`). | Escribir nombres de íconos inventados: la app los rechaza. |
+| Confirmar el borrado de un servicio en el diálogo. | Borrar servicios sin revisar: el borrado es permanente. |
+| Dar el rol de administrador desde **Usuarios** solo a personas de confianza. | Dejar la app sin administradores: nadie puede quitarse su propio rol, así que siempre queda al menos uno. |
 
 ### 7.3 Desarrollador / mantenimiento
 
 | ✅ Debe hacer | ❌ No debe hacer |
 |---|---|
 | Copiar `.env.example` a `.env` y llenar los valores antes de `npm start`. | **Subir `.env` a Git** ni pegar claves en el código. |
+| Ejecutar `npm run check` antes de cada commit (necesita Java 11+ para el emulador). | Hacer push con CI en rojo. |
 | Agregar textos nuevos en `constants/strings.ts`. | Escribir textos directamente en las pantallas. |
 | Acceder a Firebase solo desde `services/`. | Llamar a Firestore directamente desde un componente. |
-| Cambiar permisos en `firestore.rules` y desplegarlos. | Confiar en ocultar botones como "seguridad": la seguridad real está en las reglas. |
-| Ejecutar `npx tsc --noEmit` y `npx expo lint` antes de cada commit. | Usar `as any` para silenciar errores de tipo. |
-| Probar en web **y** móvil antes de desplegar. | Usar `Alert.alert` directamente: usar `notify()` / `confirmAsync()` de `utils/dialog.ts`. |
-| Usar `npx expo install <paquete>` para dependencias nativas. | Usar `npm install` para paquetes de Expo (puede instalar versiones incompatibles). |
-| Redesplegar en Vercel después de cambiar variables de entorno. | Abrir las reglas de Firestore (`allow read, write: if true`) "para probar". |
+| Al agregar un campo a un documento, actualizar a la vez `firestore.rules`, `constants/limits.ts` y `tests/`. | Agregar campos solo en la app: las reglas los rechazarán (`hasOnly`). |
+| Usar `useSubscription` + `ErrorState` para nuevas pantallas con datos en tiempo real. | Dejar un `setReady(true)` sin mostrar el error. |
+| Usar `notify()` / `confirmAsync()` de `utils/dialog.ts`. | Usar `Alert.alert` directamente (no funciona en web). |
+| Usar `npx expo install <paquete>` para dependencias de Expo. | Usar `npm install` para paquetes de Expo (puede instalar versiones incompatibles). |
+| Desplegar reglas y funciones con `firebase-tools` después de cambiarlas. | Abrir las reglas (`allow read, write: if true`) "para probar"; usar el emulador. |
+| Redesplegar en Vercel después de cambiar variables de entorno. | — |
 
 ---
 
-## 8. Orden recomendado para terminar el proyecto
+## 8. Siguientes pasos
 
-1. ~~Seguridad (#1), alertas web (#2) y rutas (#3)~~ ✅ hecho — falta desplegar reglas y función.
-3. Persistencia de sesión en móvil (#4) y manejo de errores (#5, #6, #7).
-4. Actualizar Cloud Functions a Node 22 (#8) y traducir sus mensajes.
-5. Limpiar archivos de plantilla y reescribir el `README.md`.
-6. Desplegar en Vercel siguiendo la sección 6.
-7. Elegir ideas de la sección 5.
+1. Subir el repositorio a GitHub y conectar Vercel (sección 6.2).
+2. Desplegar reglas, índices y funciones en Firebase (sección 6.1).
+3. Probar el flujo completo con tu proyecto real: registro, pregunta, respuesta y notificación.
+4. Probar en un dispositivo Android o iOS (sesión persistente y notificaciones push).
+5. Elegir funciones nuevas de la sección 5.

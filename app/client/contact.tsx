@@ -1,17 +1,20 @@
 import * as Linking from 'expo-linking';
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Screen } from '@/components/layout/Screen';
+import { MapPreview } from '@/components/MapPreview';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { notify } from '@/utils/dialog';
 import { STRINGS } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSubscription } from '@/hooks/useSubscription';
 import { subscribeCompanyInfo } from '@/services/company';
 import type { CompanyInfo } from '@/types/models';
+import type { IoniconName } from '@/utils/icons';
 
 async function openUrlSafely(url: string) {
   try {
@@ -24,21 +27,16 @@ async function openUrlSafely(url: string) {
 export default function ClientContactScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
-  const [info, setInfo] = useState<CompanyInfo | null>(null);
-  const [ready, setReady] = useState(false);
+  const { data: info, error, retry } = useSubscription<CompanyInfo>('company', subscribeCompanyInfo);
 
-  useEffect(() => {
-    const unsub = subscribeCompanyInfo(
-      (data) => {
-        setInfo(data);
-        setReady(true);
-      },
-      () => setReady(true)
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
     );
-    return unsub;
-  }, []);
-
-  if (!ready || !info) {
+  }
+  if (!info) {
     return (
       <Screen>
         <Loading message={STRINGS.client.loadingCompany} />
@@ -83,10 +81,7 @@ export default function ClientContactScreen() {
         />
       </View>
 
-      <View style={[styles.mapCard, { borderColor: palette.tabIconDefault }]}>
-        <Text style={[styles.mapTitle, { color: palette.icon }]}>{STRINGS.client.mapPlaceholder}</Text>
-        <Text style={[styles.mapHint, { color: palette.icon }]}>{address ? address : 'Agrega una dirección en el panel admin.'}</Text>
-      </View>
+      <MapPreview address={address} />
 
       <View style={styles.actions}>
         {mailtoUrl ? (
@@ -113,7 +108,7 @@ function RowItem({
   palette,
   wrap,
 }: {
-  icon: string;
+  icon: IoniconName;
   label: string;
   value: string;
   palette: (typeof Colors)[keyof typeof Colors];
@@ -121,7 +116,7 @@ function RowItem({
 }) {
   return (
     <View style={styles.rowItem}>
-      <Ionicons name={icon as any} size={18} color={palette.tint} />
+      <Ionicons name={icon} size={18} color={palette.tint} />
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, { color: palette.icon }]}>{label}</Text>
         <Text style={[styles.rowValue, { color: palette.text }, wrap ? { flexWrap: 'wrap' } : null]}>
@@ -140,9 +135,6 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowLabel: { fontSize: 13, fontWeight: '700' },
   rowValue: { fontSize: 15, lineHeight: 20 },
-  mapCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 14, gap: 6 },
-  mapTitle: { fontSize: 15, fontWeight: '800' },
-  mapHint: { fontSize: 13, lineHeight: 18 },
   actions: { marginTop: 18, gap: 12 },
   smallAction: {
     flexDirection: 'row',

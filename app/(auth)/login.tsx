@@ -8,7 +8,8 @@ import { TextField } from '@/components/ui/TextField';
 import { STRINGS, formatAuthError } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { signInWithEmail } from '@/services/auth';
+import { resetPassword, signInWithEmail } from '@/services/auth';
+import { notify } from '@/utils/dialog';
 
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
@@ -20,6 +21,10 @@ export default function LoginScreen() {
 
   async function onSubmit() {
     setError('');
+    if (!email.trim() || !password) {
+      setError(STRINGS.auth.enterEmailAndPassword);
+      return;
+    }
     setLoading(true);
     try {
       await signInWithEmail(email, password);
@@ -29,6 +34,25 @@ export default function LoginScreen() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function onForgotPassword() {
+    setError('');
+    if (!email.trim()) {
+      setError(STRINGS.auth.resetEnterEmail);
+      return;
+    }
+    try {
+      await resetPassword(email);
+    } catch (e: unknown) {
+      // Don't reveal whether the account exists; only surface input/network problems.
+      const code = (e as { code?: string })?.code;
+      if (code !== 'auth/user-not-found') {
+        setError(formatAuthError(e));
+        return;
+      }
+    }
+    notify(STRINGS.auth.resetSentTitle, STRINGS.auth.resetSent);
   }
 
   return (
@@ -51,11 +75,14 @@ export default function LoginScreen() {
         <TextField
           label={STRINGS.auth.password}
           secureTextEntry
+          autoComplete="current-password"
+          onSubmitEditing={onSubmit}
           value={password}
           onChangeText={setPassword}
         />
         {error ? <Text style={styles.err}>{error}</Text> : null}
         <Button title={STRINGS.auth.signIn} onPress={onSubmit} loading={loading} />
+        <Button title={STRINGS.auth.forgotPassword} variant="ghost" onPress={onForgotPassword} style={styles.forgot} />
         <View style={styles.row}>
           <Text style={{ color: palette.icon }}>{STRINGS.auth.noAccount} </Text>
           <Link href="/(auth)/register" style={{ color: palette.tint, fontWeight: '600' }}>
@@ -74,4 +101,5 @@ const styles = StyleSheet.create({
   sub: { fontSize: 16, opacity: 0.85 },
   row: { flexDirection: 'row', marginTop: 16, justifyContent: 'center', alignItems: 'center' },
   err: { color: '#c0392b', marginBottom: 8 },
+  forgot: { marginTop: 4 },
 });

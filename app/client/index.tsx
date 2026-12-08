@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { STRINGS } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSubscription } from '@/hooks/useSubscription';
 import { subscribeCompanyInfo } from '@/services/company';
 import type { CompanyInfo } from '@/types/models';
 
@@ -16,21 +17,16 @@ export default function ClientCompanyScreen() {
   const { signOut } = useAuth();
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
-  const [info, setInfo] = useState<CompanyInfo | null>(null);
-  const [ready, setReady] = useState(false);
+  const { data: info, error, retry } = useSubscription<CompanyInfo>('company', subscribeCompanyInfo);
 
-  useEffect(() => {
-    const unsub = subscribeCompanyInfo(
-      (data) => {
-        setInfo(data);
-        setReady(true);
-      },
-      () => setReady(true)
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
     );
-    return unsub;
-  }, []);
-
-  if (!ready || !info) {
+  }
+  if (!info) {
     return (
       <Screen>
         <Loading message={STRINGS.client.loadingCompany} />

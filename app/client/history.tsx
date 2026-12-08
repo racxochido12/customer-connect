@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Loading } from '@/components/ui/Loading';
 import { STRINGS, questionStatusLabel } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSubscription } from '@/hooks/useSubscription';
 import { subscribeQuestionsForUser } from '@/services/questions';
 import type { Question } from '@/types/models';
 import { formatFirestoreDate } from '@/utils/date';
@@ -15,21 +16,10 @@ export default function HistoryScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const { user } = useAuth();
-  const [items, setItems] = useState<Question[]>([]);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (!user) return;
-    const unsub = subscribeQuestionsForUser(
-      user.uid,
-      (list) => {
-        setItems(list);
-        setReady(true);
-      },
-      () => setReady(true)
-    );
-    return unsub;
-  }, [user]);
+  const uid = user?.uid ?? null;
+  const { data: items, error, retry } = useSubscription<Question[]>(uid, (onData, onError) =>
+    subscribeQuestionsForUser(uid ?? '', onData, onError)
+  );
 
   if (!user) {
     return (
@@ -39,7 +29,15 @@ export default function HistoryScreen() {
     );
   }
 
-  if (!ready) {
+  if (error) {
+    return (
+      <Screen>
+        <ErrorState message={error} onRetry={retry} />
+      </Screen>
+    );
+  }
+
+  if (!items) {
     return (
       <Screen>
         <Loading message={STRINGS.client.loadingQuestions} />

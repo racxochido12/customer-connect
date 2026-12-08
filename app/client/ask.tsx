@@ -5,7 +5,8 @@ import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { notify } from '@/utils/dialog';
-import { STRINGS } from '@/constants/strings';
+import { LIMITS } from '@/constants/limits';
+import { STRINGS, formatAuthError } from '@/constants/strings';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -28,6 +29,14 @@ export default function AskScreen() {
       notify(STRINGS.common.validation, STRINGS.client.enterSubjectAndQuestion);
       return;
     }
+    if (subject.trim().length > LIMITS.questionSubject) {
+      notify(STRINGS.common.validation, STRINGS.client.subjectTooLong);
+      return;
+    }
+    if (body.trim().length > LIMITS.questionBody) {
+      notify(STRINGS.common.validation, STRINGS.client.bodyTooLong);
+      return;
+    }
     setLoading(true);
     try {
       await createQuestion({
@@ -40,8 +49,7 @@ export default function AskScreen() {
       setBody('');
       notify(STRINGS.common.sent, STRINGS.client.questionSubmitted);
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : STRINGS.client.couldNotSubmit;
-      notify(STRINGS.common.error, msg);
+      notify(STRINGS.client.couldNotSubmit, formatAuthError(e));
     } finally {
       setLoading(false);
     }
@@ -50,14 +58,23 @@ export default function AskScreen() {
   return (
     <Screen scroll>
       <Text style={[styles.lead, { color: palette.text }]}>{STRINGS.client.askLead}</Text>
-      <TextField label={STRINGS.client.subject} value={subject} onChangeText={setSubject} />
+      <TextField
+        label={STRINGS.client.subject}
+        value={subject}
+        onChangeText={setSubject}
+        maxLength={LIMITS.questionSubject}
+      />
       <TextField
         label={STRINGS.client.yourQuestion}
         value={body}
         onChangeText={setBody}
         multiline
+        maxLength={LIMITS.questionBody}
         style={styles.area}
       />
+      <Text style={[styles.counter, { color: palette.icon }]}>
+        {STRINGS.common.charCount(body.length, LIMITS.questionBody)}
+      </Text>
       <Button title={STRINGS.client.submitQuestion} onPress={onSubmit} loading={loading} />
     </Screen>
   );
@@ -66,4 +83,5 @@ export default function AskScreen() {
 const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 22, marginBottom: 16, opacity: 0.9 },
   area: { minHeight: 140, textAlignVertical: 'top', paddingTop: 12 },
+  counter: { fontSize: 12, textAlign: 'right', marginTop: -8, marginBottom: 12 },
 });
